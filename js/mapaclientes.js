@@ -6,7 +6,7 @@
 import { D, esc, soles, claseEstado, alertasDe, gpsDe, distanciaM } from './datos.js';
 import { ic } from './iconos.js';
 import { ayuda, celebrar } from './ayuda.js';
-import { cargarLeaflet } from './mapa.js';
+import { cargarLeaflet, prepararMapa } from './mapa.js';
 import { modalNuevaOrden } from './ordenes.js';
 
 const CENTRO = [-11.4325, -74.4825];
@@ -58,8 +58,7 @@ export async function vMapaClientes(ui) {
     try {
       L = await cargarLeaflet();
       if (!document.body.contains(caja)) return;
-      mapa = L.map(caja);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+      mapa = prepararMapa(L, L.map(caja, { preferCanvas: true }));   // canvas: muchos puntos sin trabarse
       con.forEach((x) => {
         L.circleMarker(x.p, { radius: 8, color: '#fff', weight: 2, fillColor: color(x.al), fillOpacity: 0.95 }).addTo(mapa)
           .bindPopup(() => popup(x), { maxWidth: 260 })

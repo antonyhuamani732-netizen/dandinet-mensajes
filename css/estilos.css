@@ -909,3 +909,11 @@ nav.inferior a.activo::before { border-radius: 0; left: 22%; right: 22%; height:
 
 /* aviso grave al leer un informe (ej. columna de meses no reconocida) */
 .aviso-caja { margin: 10px 0; padding: 10px 12px; border-left: 4px solid var(--c-peligro); background: var(--c-peligro-fondo); font-weight: 600; }
+
+/* mapa en pantalla completa (botón ⛶) y selector de capas */
+.mapa-completo { position: fixed !important; inset: 0; z-index: 2000; width: 100vw !important; height: 100vh !important; height: 100dvh !important; margin: 0 !important; border-radius: 0 !important; }
+body.con-mapa-completo { overflow: hidden; }
+.boton-completo { width: 34px; height: 34px; font-size: 18px; line-height: 1; background: #fff; color: #222; cursor: pointer; border: 2px solid rgba(0,0,0,.2); }
+.leaflet-control-layers-expanded { font-size: 15px; padding: 8px 12px; color: #222; }
+.leaflet-control-layers-base label { padding: 6px 0; }
+.leaflet-control-layers-toggle { width: 40px !important; height: 40px !important; }

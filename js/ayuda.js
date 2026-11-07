@@ -29,7 +29,7 @@ export const TEXTOS = {
     'Puede mandarlos al técnico con "Crear visita".']],
   ordenes: ['Órdenes y visitas', ['Una orden agrupa visitas para un técnico.', 'En cada visita: resultado, nota, foto y ubicación.',
     'Si el cliente no tenía ubicación, la del lugar se guarda sola.', 'Ruta: ordena las visitas desde donde usted está.']],
-  mapa: ['Mapa', ['Rojo: sin WhatsApp (avisar en persona). Naranja: pendiente. Morado: visita.', 'Active "Cerca de mí" al salir: le avisa cuando pase cerca de alguien por atender.',
+  mapa: ['Mapa', ['Rojo: sin WhatsApp (avisar en persona). Naranja: pendiente. Morado: visita.', 'Active "Cerca de mí" al salir: le avisa cuando pase cerca de alguien por atender.', 'Botón ⛶: mapa en pantalla completa. Botón de capas (arriba a la derecha): Calles, Satélite, Satélite con nombres o Terreno; se recuerda la última.',
     'Clientes sin ubicación: márquela con "Estoy aquí" en la ficha.']],
   equipo: ['Equipo', ['Cada usuario trabaja con los clientes de SUS zonas (envíos, datos, visitas).', 'Sin zonas: solo ve los clientes de sus órdenes.',
     'Un usuario nuevo también debe agregarse en Google Cloud → Usuarios de prueba.']],

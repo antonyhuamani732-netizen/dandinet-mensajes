@@ -6,7 +6,7 @@
 import { D, esc, txtFecha, hoyISO, ahoraISO, txtTel, claseEstado, aplicarLocal, telefonosDe, alertasDe, gpsDe, distanciaM, quejaAbiertaD, buscarClientes } from './datos.js';
 import { ic } from './iconos.js';
 import { ayuda, celebrar, globo } from './ayuda.js';
-import { cargarLeaflet, miUbicacion } from './mapa.js';
+import { cargarLeaflet, miUbicacion, prepararMapa } from './mapa.js';
 
 export const TIPOS_ORDEN = {
   VISITA_COBRO: ['Visita de cobro', 'cobrar', 'Avisar en persona a quien no tiene WhatsApp'],
@@ -301,7 +301,7 @@ export async function vRuta(ui, idOt) {
     const L = await cargarLeaflet();
     if (!document.body.contains(caja)) return;
     const mapa = L.map(caja, { zoomControl: true });
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+    prepararMapa(L, mapa);
     const pts = [];
     lista.filter((x) => x.p).forEach((x, k) => {
       pts.push(x.p);

@@ -21,6 +21,68 @@ export function cargarLeaflet() {
   return _leaflet;
 }
 
+// ---------------------------------------------------------------- capas y pantalla completa
+// Fondos gratuitos que permiten usarse así (con su crédito): calles (OpenStreetMap), satélite y
+// nombres (Esri) y relieve (OpenTopoMap). Se puede acercar más allá de la foto disponible
+// (maxNativeZoom): la imagen se agranda para ubicar mejor la vivienda.
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+export const FONDOS = {
+  calles: { nombre: 'Calles', capas: [['https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', 19, '© OpenStreetMap']] },
+  satelite: { nombre: 'Satélite', capas: [[ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', 18, 'Imágenes © Esri, Maxar, Earthstar Geographics']] },
+  hibrido: { nombre: 'Satélite con nombres', capas: [[ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', 18, 'Imágenes © Esri, Maxar, Earthstar Geographics'],
+    [ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', 18, ''], [ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', 18, '']] },
+  terreno: { nombre: 'Terreno (relieve)', capas: [['https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', 17, '© OpenStreetMap, SRTM · estilo © OpenTopoMap']] },
+};
+const ZOOM_MAX = 20;
+export function fondoGuardado() { try { const v = localStorage.getItem('fondoMapa'); return FONDOS[v] ? v : 'calles'; } catch (e) { return 'calles'; } }
+
+/**
+ * Pone el fondo (el último elegido en este celular), el selector de capas y el botón de pantalla
+ * completa. Devuelve el mapa. Usar en lugar de L.tileLayer(...).
+ */
+export function prepararMapa(L, mapa) {
+  mapa.setMaxZoom(ZOOM_MAX);
+  const grupos = {};
+  Object.entries(FONDOS).forEach(([k, f]) => {
+    grupos[f.nombre] = L.layerGroup(f.capas.map(([url, nativo, credito]) => L.tileLayer(url, {
+      maxZoom: ZOOM_MAX, maxNativeZoom: nativo, attribution: credito, crossOrigin: 'anonymous',   // CORS: se pueden guardar en el celular
+      keepBuffer: 3, updateWhenZooming: false,                                                    // menos descargas al moverse
+    })));
+    grupos[f.nombre]._clave = k;
+  });
+  grupos[FONDOS[fondoGuardado()].nombre].addTo(mapa);
+  L.control.layers(grupos, null, { position: 'topright' }).addTo(mapa);
+  mapa.on('baselayerchange', (e) => { try { localStorage.setItem('fondoMapa', e.layer._clave); } catch (x) { /* sin almacenamiento */ } });
+
+  // pantalla completa: el mapa ocupa toda la pantalla (funciona también en iPhone)
+  const Boton = L.Control.extend({
+    onAdd() {
+      const b = L.DomUtil.create('button', 'leaflet-bar boton-completo');
+      b.type = 'button'; b.title = 'Pantalla completa'; b.setAttribute('aria-label', 'Pantalla completa');
+      b.innerHTML = '⛶';
+      L.DomEvent.disableClickPropagation(b);
+      b.onclick = () => alternarCompleto(mapa, b);
+      return b;
+    },
+  });
+  new Boton({ position: 'topleft' }).addTo(mapa);
+  return mapa;
+}
+
+function alternarCompleto(mapa, b) {
+  const caja = mapa.getContainer(), activo = !caja.classList.contains('mapa-completo');
+  caja.classList.toggle('mapa-completo', activo);
+  document.body.classList.toggle('con-mapa-completo', activo);
+  b.innerHTML = activo ? '✕' : '⛶';
+  b.title = activo ? 'Salir de pantalla completa' : 'Pantalla completa';
+  b.setAttribute('aria-label', b.title);
+  const centro = mapa.getCenter();
+  setTimeout(() => { mapa.invalidateSize(); mapa.setView(centro); }, 60);
+  const salir = (e) => { if (e.key === 'Escape' && caja.classList.contains('mapa-completo')) alternarCompleto(mapa, b); };
+  if (activo) document.addEventListener('keydown', salir, { once: true });
+  mapa.once('unload', () => document.body.classList.remove('con-mapa-completo'));
+}
+
 /** "lat,lng" → [lat, lng] o null */
 export function aPunto(txt) {
   const m = String(txt || '').match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
@@ -48,7 +110,7 @@ export async function elegirEnMapa(ui, actual, titulo = 'Ubicar al cliente') {
     document.body.appendChild(fondo);
     const q = (s) => fondo.querySelector(s);
     const mapa = L.map(q('#mapaSel')).setView(punto, p0 ? 17 : 14);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+    prepararMapa(L, mapa);
     const marca = L.marker(punto, { draggable: true }).addTo(mapa);
     const mostrar = () => { q('#mapaTxt').textContent = punto[0].toFixed(6) + ', ' + punto[1].toFixed(6); };
     mostrar();
