@@ -122,6 +122,7 @@ export async function aplicarLocal(tipo, d) {
       if (d.montoVerificado !== undefined) fijar(t, f, 'MONTO_VERIFICADO', d.montoVerificado ? 'SI' : '');
       if (d.noEnviarHasta !== undefined) fijar(t, f, 'NO_ENVIAR_HASTA', d.noEnviarHasta || '');
       if (d.obs !== undefined) fijar(t, f, 'OBS', d.obs);
+      if (d.revisar !== undefined) fijar(t, f, 'REVISAR', d.revisar || '');
     }
     const e = filasDe(s.estados, 'ID_CLIENTE', d.idCliente)[0];
     if (e && d.montoVerificado !== undefined) fijar(s.estados, e, 'MONTO_REVISAR', d.montoVerificado ? 'Verificado' : '');
@@ -266,6 +267,7 @@ export function alertasDe(id) {
   else if (hasta && hasta >= hoy) out.push({ k: 'pausa', txt: 'Avisos en pausa', cls: 'e-susp', ayuda: 'No recibe avisos hasta el ' + txtFecha(hasta) + '.' });
   if (T.resumen === 'SIN_WHATSAPP') out.push({ k: 'sinwa', txt: 'Sin WhatsApp', cls: 'e-moroso', ayuda: 'Ningún número tiene WhatsApp: hay que avisarle en persona (ver Mapa).' });
   if (T.resumen === 'SIN_TELEFONO') out.push({ k: 'sintel', txt: 'Sin teléfono', cls: 'e-moroso', ayuda: 'No hay un número útil. Pídalo en la visita.' });
+  if (String(c.REVISAR || '').trim()) out.push({ k: 'porrevisar', txt: 'Por revisar', cls: 'e-moroso', ayuda: String(c.REVISAR).trim() + ' Mientras esté así no se le envían avisos.' });
   if (e.MONTO_REVISAR === 'REVISAR') out.push({ k: 'revisar', txt: 'Monto por revisar', cls: 'e-porvencer', ayuda: 'El monto no coincide con plan × meses: confírmelo con la Empresa X antes de avisar.' });
   return out;
 }

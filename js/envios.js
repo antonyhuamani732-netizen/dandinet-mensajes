@@ -63,7 +63,7 @@ function tabTanda(ui, caja, ctx) {
   const zonas = [...new Set(D.clientes.map((c) => c.ZONA).filter(Boolean))].sort();
   const T = candidatosTanda(D, D.config, hoyISO(), FILTROS);
   const grupos = {};
-  T.excluidos.forEach((x) => { const k = x.motivo.replace(/ el \d\d\/\d\d\/\d{4}.*$/, '').replace(/ hasta el .*$/, '').replace(/Ya recibió \d+ avisos/, 'Ya recibió el máximo de avisos'); (grupos[k] = grupos[k] || []).push(x); });
+  T.excluidos.forEach((x) => { const k = x.motivo.replace(/ el \d\d\/\d\d\/\d{4}.*$/, '').replace(/ hasta el .*$/, '').replace(/Ya recibió \d+ avisos/, 'Ya recibió el máximo de avisos').replace(/^Por revisar:.*$/, 'Por revisar (confirmar su deuda antes de avisar)'); (grupos[k] = grupos[k] || []).push(x); });
   const restan = Math.max(0, ctx.limite - ctx.hoyN);
   caja.innerHTML = `<div class="titulo-fila sub-titulo"><b>Tanda de avisos</b>${ayuda('tanda')}</div><div class="filtros-envio">
       <label>Zona<select id="fZona"><option value="">Todas</option>${zonas.map((z) => `<option ${FILTROS.zona === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select></label>

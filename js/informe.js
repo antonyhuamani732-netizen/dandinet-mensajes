@@ -180,7 +180,8 @@ export function filaEncabezado(filas) {
       else if (h.includes('DIRECCION')) pon('direccion');
       else if (h.includes('PPPOE') || h.includes('USUARIO')) pon('pppoe');
       else if (h.includes('CIUDAD') || h.includes('LUGAR') || h.includes('ZONA') || h.includes('MUNICIPIO')) pon('zona');
-      else if (h.includes('PENDIENTE') || h.includes('MESES')) pon('meses');
+      // "Pagos Pendientes", "Meses" o (desde dic-2026) "TOTAL DE MENSUALIDADES": va antes que MONTO/TOTAL
+      else if (h.includes('PENDIENTE') || h.includes('MESES') || h.includes('MENSUALIDAD')) pon('meses');
       else if (h.includes('MONTO') || h.includes('TOTAL') || h.includes('DEUDA')) pon('monto');
       else if (h.includes('PLAN') || h.includes('PRECIO')) pon('plan');
       else if (h.includes('NOMBRE') || h.includes('CLIENTE')) pon('nombre');

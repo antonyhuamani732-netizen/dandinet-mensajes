@@ -278,6 +278,7 @@ const FILTROS = [
   ['revisar', 'Monto por revisar', (c) => (D.estados[c.ID_CLIENTE] || {}).MONTO_REVISAR === 'REVISAR'],
   ['noenviar', 'NO ENVIAR', (c) => enNoEnviar(c.ID_CLIENTE)],
   ['salieron', 'Salieron del informe (al día)', (c) => c.ESTADO_INFORME === 'AL_DIA_SALIO'],
+  ['porrevisar', 'Por revisar (no reciben avisos)', (c) => !!String(c.REVISAR || '').trim()],
 ];
 let FILTRO = 'todos', TEXTO = '', FZONA = '', FESTADO = '';
 const WA_IC = { CON_WHATSAPP: ['wa-si', 'con WhatsApp'], POR_VERIFICAR: ['wa-ver', 'WhatsApp por verificar'], SIN_WHATSAPP: ['wa-no', 'sin WhatsApp'], SIN_TELEFONO: ['wa-sin', 'sin teléfono'] };
@@ -309,7 +310,7 @@ function vClientes(arg) {
     $('#cuenta').textContent = `${todos.length} cliente(s)` + (todos.length > 150 ? ' · se muestran 150' : '');
     $('#res').innerHTML = todos.slice(0, 150).map((c) => {
       const e = D.estados[c.ID_CLIENTE] || {}, [wc, wt] = WA_IC[telefonosDe(c.ID_CLIENTE).resumen] || WA_IC.SIN_TELEFONO;
-      const al = alertasDe(c.ID_CLIENTE).filter((a) => ['corte', 'pendiente', 'visita', 'noenviar'].includes(a.k) && !(a.k === 'corte' && e.ESTADO === 'Para corte'));
+      const al = alertasDe(c.ID_CLIENTE).filter((a) => ['porrevisar', 'corte', 'pendiente', 'visita', 'noenviar'].includes(a.k) && !(a.k === 'corte' && e.ESTADO === 'Para corte'));
       return `<li><a href="#/cliente/${esc(c.ID_CLIENTE)}">
         <div><b>${esc(c.NOMBRES || c.ID_CLIENTE)}${Object.keys(c.corregido || {}).length ? ' 🔒' : ''}</b>
           <small><span class="wa ${wc}" title="${wt}" aria-label="${wt}">${ic('chat')}</span>${esc(c.ZONA || '-')}${al.map((a) => ` <span class="chip ${a.cls}">${esc(a.txt)}</span>`).join('')}</small></div>

@@ -177,7 +177,7 @@ function pintarPrevia(ui, caja, r) {
       <div class="ok"><span>Nuevos</span><b>${k.nuevos}</b></div><div><span>Actualizan</span><b>${k.actualiza}</b></div>
       <div class="${k.conflictos ? 'peligro' : ''}"><span>Conflictos</span><b>${k.conflictos}</b></div>
       <div><span>Salieron (al día)</span><b>${k.salieron}</b></div><div class="${k.dudosos ? 'peligro' : ''}"><span>Dudosos</span><b>${k.dudosos}</b></div>
-      <div><span>Bajaron deuda</span><b>${k.bajaron}</b></div></section>
+      <div><span>Bajaron deuda</span><b>${k.bajaron}</b></div><div class="${k.revisar ? 'peligro' : ''}"><span>Por revisar</span><b>${k.revisar || 0}</b></div></section>
     ${r.dudas.length ? `<h3>Casos dudosos (resuélvalos antes de aplicar)</h3><ul class="lista">${r.dudas.map((d) => `<li><div><b>${esc(d.nombre)}</b>
         <small>${d.dni ? 'DNI ' + esc(d.dni) : 'sin DNI'} · ${esc(d.zona)} · ${soles(d.monto)}${d.candidato ? ` · parecido a ${esc(d.candidato.nombre)} (${esc(d.candidato.id)}, ${esc(d.candidato.motivo)})` : ''}</small></div>
         <div class="der">${d.candidato ? `<button class="mini verde" data-linea="${esc(d.idLinea)}" data-decision="${esc(d.candidato.id)}">Es ${esc(d.candidato.id)}</button>` : ''}
@@ -185,6 +185,9 @@ function pintarPrevia(ui, caja, r) {
     ${conflictos.length ? `<details open><summary>Conflictos: el Excel trae otro dato, pero se mantiene lo corregido (${conflictos.length})</summary><ul class="lista compacta">${conflictos.map(filaCambio).join('')}</ul></details>` : ''}
     ${actualiza.length ? `<details><summary>Datos que se actualizan (${actualiza.length})</summary><ul class="lista compacta">${actualiza.map(filaCambio).join('')}</ul></details>` : ''}
     ${r.nuevos.length ? `<details><summary>Clientes nuevos (${r.nuevos.length})</summary><ul class="lista compacta">${r.nuevos.map((n) => `<li><div><b>${esc(n.nombre)}</b><small>${esc(n.zona)} · ${soles(n.monto)} · ${n.telefonos} teléfono(s)</small></div></li>`).join('')}</ul></details>` : ''}
+    ${(r.revisar || []).length ? `<details open><summary>Meses que no cuadran con el informe anterior: quedan "Por revisar" y no reciben avisos (${r.revisar.length})</summary>
+      <p class="sub">Confírmelos con la empresa. En la ficha de cada uno, "Ya lo revisé" lo vuelve a habilitar.</p>
+      <ul class="lista compacta">${r.revisar.map((x) => `<li><div><b>${esc(x.nombre)}</b><small>${esc(x.zona)} · ${x.antes} → ${x.despues} meses · ${soles(x.montoAntes)} → ${soles(x.montoDespues)}</small></div></li>`).join('')}</ul></details>` : ''}
     ${r.salieron.length ? `<details><summary>Salieron del informe: quedan "Al día" (${r.salieron.length})</summary><ul class="lista compacta">${r.salieron.map((s) => `<li><div><b>${esc(s.nombre)}</b><small>${esc(s.zona)} · debía ${soles(s.deudaAnterior)}</small></div></li>`).join('')}</ul></details>` : ''}
     ${deuda.length ? `<details><summary>Cambios de deuda frente al informe anterior (${deuda.length})</summary><ul class="lista compacta">${deuda.map(filaCambio).join('')}</ul></details>` : ''}
     ${r.masCambios ? `<p class="sub">…y ${r.masCambios} cambio(s) más.</p>` : ''}
@@ -197,7 +200,7 @@ function pintarPrevia(ui, caja, r) {
     conEspera(caja, () => llamar('informeDescartar', { idInforme: r.idInforme }), async () => { ui.aviso('Informe descartado.'); await ui.sincronizar(); vImportar(ui); });
   };
   caja.querySelector('#aplicar').onclick = async () => {
-    if (!(await ui.confirmar(`${k.nuevos} nuevos, ${k.actualiza} actualizaciones, ${k.salieron} pasan a "Al día". Lo corregido en la app se mantiene. Se puede deshacer mientras sea el último informe.`,
+    if (!(await ui.confirmar(`${k.nuevos} nuevos, ${k.actualiza} actualizaciones, ${k.salieron} pasan a "Al día"${k.revisar ? `, ${k.revisar} quedan "Por revisar" (sin avisos)` : ''}. Lo corregido en la app se mantiene. Se puede deshacer mientras sea el último informe.`,
       { titulo: `Aplicar el informe de ${r.periodo}`, si: 'Aplicar' }))) return;
     conEspera(caja, () => llamar('informeAplicar', { idInforme: r.idInforme }), async (x) => {
       ui.aviso(`Informe ${x.idInforme} aplicado.`); await ui.sincronizar(); vImportar(ui);

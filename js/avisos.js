@@ -147,6 +147,8 @@ export function evaluarAviso(x) {
   const fuera = (motivo) => ({ motivo, telefono: null, plantilla: '', avisosPrevios: 0 });
   if (x.noEnviar) return fuera('NO ENVIAR (pidió no recibir avisos)');
   if (cliente.ESTADO_INFORME === 'AL_DIA_SALIO' || estado.ESTADO === 'Al día' || !(Number(estado.MONTO) > 0)) return fuera('Al día (sin deuda en el informe)');
+  // marcado "Por revisar" (meses o monto que no cuadran, o a mano): no se le avisa hasta revisarlo
+  if (String(cliente.REVISAR || '').trim()) return fuera('Por revisar: ' + String(cliente.REVISAR).trim());
   const utiles = (x.telefonos || []).filter((t) => t.ACTIVO !== 'No' && t.NUMERO_EQUIVOCADO !== 'Sí');
   if (!utiles.length) return fuera('Sin teléfono válido');
   const g = x.ultimaGestion && x.ultimaGestion.TIPO;

@@ -210,7 +210,8 @@ export function vCliente(id, ui) {
       sintel: ['Agregar teléfono', () => modalTelefono(ui, id, recargar)],
       reconectar: ['Crear orden de reconexión', () => modalNuevaOrden(ui, { clientes: [id], tipo: 'RECONEXION' }, recargar)],
       pausa: tec ? null : ['Cambiar pausa', () => modalMarcas(ui, id, recargar)],
-      noenviar: tec ? null : ['Cambiar en Marcas', () => modalMarcas(ui, id, recargar)] }[a.k];
+      noenviar: tec ? null : ['Cambiar en Marcas', () => modalMarcas(ui, id, recargar)],
+      porrevisar: tec ? null : ['Ya lo revisé', () => yaRevisado(ui, id, recargar)] }[a.k];
     const g = globo(b, `<b>${esc(a.txt)}</b><p>${esc(a.ayuda)}</p>${acc ? `<button class="mini verde" id="accAlerta">${esc(acc[0])}</button>` : ''}`);
     const x = g.querySelector('#accAlerta'); if (x) x.onclick = () => { cerrarGlobo(); acc[1](); };
   }; });
@@ -242,6 +243,29 @@ function modalMas(ui, id, alTerminar) {
   }; });
 }
 
+/** Quita "Por revisar": vuelve a recibir avisos. */
+async function yaRevisado(ui, id, alTerminar) {
+  const c = D.porId[id] || {}, e = D.estados[id] || {};
+  if (!(await ui.confirmar(`Según el informe debe ${soles(e.MONTO)} por ${e.MESES || 0} mes(es). ¿Ya confirmó con la empresa que eso es correcto? Desde ahora vuelve a recibir avisos.`,
+    { titulo: 'Ya lo revisé', si: 'Sí, está correcto' }))) return;
+  await hacer(ui, 'MARCAS', { idCliente: id, revisar: '' }, 'Revisado: vuelve a recibir avisos.');
+  alTerminar();
+}
+
+/** Marca "Por revisar" con un motivo: no recibe avisos hasta revisarlo. */
+async function marcarRevisar(ui, id, alTerminar) {
+  const m = ui.modal(`<h3 id="dlgT">Marcar para revisar</h3><p class="sub">${esc((D.porId[id] || {}).NOMBRES || id)} · no recibirá avisos hasta que usted lo revise</p>
+    <label>¿Qué hay que revisar?<input id="rvMot" maxlength="200" placeholder="ej. los meses de deuda no cuadran con lo que pagó"></label>
+    <div class="acciones"><button class="btn" id="rvNo">Cancelar</button><button class="btn verde" id="rvSi">Marcar</button></div>`);
+  m.querySelector('#rvNo').onclick = () => ui.cerrarModal();
+  m.querySelector('#rvSi').onclick = async () => {
+    const mot = m.querySelector('#rvMot').value.trim() || 'Revisar su deuda antes de avisar.';
+    ui.cerrarModal();
+    await hacer(ui, 'MARCAS', { idCliente: id, revisar: mot }, 'Marcado para revisar: no recibirá avisos.');
+    alTerminar();
+  };
+}
+
 /** Marcas del cliente (solo administrador), en su propia ventana. */
 function modalMarcas(ui, id, alTerminar) {
   const c = D.porId[id] || {}, noEnv = enNoEnviar(id), hasta = String(c.NO_ENVIAR_HASTA || '').slice(0, 10), pausado = hasta && hasta >= hoyISO();
@@ -254,6 +278,8 @@ function modalMarcas(ui, id, alTerminar) {
       <div class="interruptor ${pausado ? 'on' : ''}"><span class="ico">⏸</span><span><b>Pausar avisos</b>
         <small>${pausado ? 'Hasta el ' + esc(txtFecha(hasta)) : 'No recibe avisos hasta una fecha'}</small>
         <span class="chips">${pausado ? '<button class="mini" data-pausa="">Quitar pausa</button>' : '<button class="mini" data-pausa="7">7 días</button><button class="mini" data-pausa="15">15 días</button><button class="mini" data-pausa="fecha">Elegir fecha</button>'}</span></span></div>
+      <button class="interruptor peligro ${String(c.REVISAR || '').trim() ? 'on' : ''}" id="mRevisar" aria-pressed="${!!String(c.REVISAR || '').trim()}">
+        <span class="ico">🔎</span><span><b>Por revisar</b><small>${String(c.REVISAR || '').trim() ? esc(c.REVISAR) : 'Tocar si hay que confirmar su deuda: no recibe avisos hasta revisarlo'}</small></span></button>
       <button class="interruptor" id="mObs"><span class="ico">📝</span><span><b>Observación</b><small>${esc(c.OBS || 'Tocar para escribir una nota del cliente')}</small></span></button>
     </div><button class="btn secundario" id="mCerrar">Cerrar</button>`);
   const fin = () => { ui.cerrarModal(); alTerminar(); };
@@ -264,6 +290,7 @@ function modalMarcas(ui, id, alTerminar) {
     if (!noEnv && !(await ui.confirmar('El cliente no recibirá ningún aviso de cobranza hasta que se quite esta marca.', { titulo: 'NO ENVIAR avisos', si: 'Activar' }))) return;
     await hacer(ui, 'NO_ENVIAR', { idCliente: id, activo: !noEnv, motivo: !noEnv ? 'Pidió no recibir avisos' : '' }); alTerminar();
   };
+  m.querySelector('#mRevisar').onclick = () => { ui.cerrarModal(); return String(c.REVISAR || '').trim() ? yaRevisado(ui, id, alTerminar) : marcarRevisar(ui, id, alTerminar); };
   m.querySelectorAll('[data-pausa]').forEach((b) => { b.onclick = async () => {
     let f = b.dataset.pausa;
     ui.cerrarModal();
