@@ -1,6 +1,6 @@
 // SERVICE WORKER: guarda la app en el celular para que ABRA SIN INTERNET.
 // Al publicar cambios, suba la VERSION: el celular descarga la nueva y borra la vieja.
-const VERSION = 'dmensajes-v0.8.7';   // prefijo propio: no borra la caché de la app D@NDINET
+const VERSION = 'dmensajes-v0.8.8';   // prefijo propio: no borra la caché de la app D@NDINET
 // Mapas (calles, satélite, relieve): lo ya visto se guarda en el celular para que el mapa abra
 // más rápido y gaste menos datos en las zonas ya recorridas. Máximo ~MAX_MAPA cuadros.
 const MAPA = 'dmensajes-mapa', MAX_MAPA = 3000;

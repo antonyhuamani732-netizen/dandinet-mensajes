@@ -99,6 +99,8 @@ export function armarMensaje(texto, c, cfg, periodo, hoy) {
     '{Zona}': c.zona || '',
   };
   let t = String(texto || '').replace(/\\n/g, '\n');
+  // sin mensualidad en el informe: se quita la frase que la menciona (nunca "S/ 0.00")
+  if (!(Number(c.plan) > 0)) t = t.replace(/[^.\n]*\{Plan\}[^.\n]*\.?/gi, '');
   for (const [k, v] of Object.entries(valores)) t = t.replace(new RegExp(k.replace(/[{}]/g, '\\$&'), 'gi'), v);
   return t.replace(/\r\n/g, '\n').trim();
 }
@@ -109,7 +111,7 @@ export function armarMensaje(texto, c, cfg, periodo, hoy) {
  * Las demás plantillas no se tocan: al volver a NO, todo sigue como antes.
  */
 export const PLANTILLA_SIMPLE = 'AVISO_SIMPLE';
-export const TEXTO_SIMPLE = '{Saludo} {Nombre}, le escribe {Empresa}.\nLe recordamos que su servicio de {Servicio} tiene pagos pendientes. ' +
+export const TEXTO_SIMPLE = '{Saludo} {Nombre}, le escribe {Empresa}.\nLe recordamos que su servicio de {Servicio} tiene pagos pendientes. Su mensualidad es de {Plan}. ' +
   'Le pedimos ponerse al día o comunicarse con nosotros por este medio para revisar su cuenta.\n\n{MetodosPago}\n\n' +
   'Envíe su constancia al {CelConstancia} para registrar su pago. Si ya pagó, por favor ignore este mensaje. {Despedida}\n\n' +
   'Responda BAJA si no desea recibir estos recordatorios.';
