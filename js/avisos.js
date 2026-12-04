@@ -103,6 +103,28 @@ export function armarMensaje(texto, c, cfg, periodo, hoy) {
   return t.replace(/\r\n/g, '\n').trim();
 }
 
+/**
+ * MENSAJE SIMPLE (temporal): con MENSAJE_SIMPLE = SI todos los avisos de deuda usan la plantilla AVISO_SIMPLE,
+ * que no menciona meses ni montos (para cuando el informe de la empresa trae datos dudosos).
+ * Las demás plantillas no se tocan: al volver a NO, todo sigue como antes.
+ */
+export const PLANTILLA_SIMPLE = 'AVISO_SIMPLE';
+export const TEXTO_SIMPLE = '{Saludo} {Nombre}, le escribe {Empresa}.\nLe recordamos que su servicio de {Servicio} tiene pagos pendientes. ' +
+  'Le pedimos ponerse al día o comunicarse con nosotros por este medio para revisar su cuenta.\n\n{MetodosPago}\n\n' +
+  'Envíe su constancia al {CelConstancia} para registrar su pago. Si ya pagó, por favor ignore este mensaje. {Despedida}\n\n' +
+  'Responda BAJA si no desea recibir estos recordatorios.';
+export const modoSimple = (cfg) => /^S[IÍ]$/i.test(String((cfg || {}).MENSAJE_SIMPLE || '').trim());
+/** Texto de una plantilla por nombre (AVISO_SIMPLE tiene texto por defecto aunque no se haya guardado). */
+export function textoPlantilla(plantillas, nombre) {
+  const p = (plantillas || []).find((x) => x.NOMBRE === nombre && x.TEXTO);
+  return p ? p.TEXTO : nombre === PLANTILLA_SIMPLE ? TEXTO_SIMPLE : '';
+}
+/** Mensaje de aviso de un cliente con la plantilla indicada (sin la imagen). */
+export function textoAviso(Dd, cfg, idCliente, nombrePlantilla, periodo, hoy) {
+  const c = (Dd.clientes || []).find((x) => x.ID_CLIENTE === idCliente) || {}, e = (Dd.estados || {})[idCliente] || {};
+  return armarMensaje(textoPlantilla(Dd.plantillas, nombrePlantilla), { idCliente, nombre: c.NOMBRES, servicio: c.SERVICIO, meses: e.MESES, monto: e.MONTO, plan: e.PLAN, zona: c.ZONA }, cfg, periodo, hoy);
+}
+
 /** Variables mal escritas en una plantilla (ej. {nombre completo}). */
 export function variablesDesconocidas(texto) {
   const ok = VARIABLES.map((v) => v.toLowerCase());
@@ -170,6 +192,7 @@ export function evaluarAviso(x) {
   if (ultimo && dias(ultimo) < diasNR) return fuera('Ya avisado el ' + fechaTexto(ultimo));
   const plantilla = plantillaPara(estado.ESTADO, previos, x.plantillas || []);
   if (!plantilla) return fuera('Sin plantilla para el estado ' + (estado.ESTADO || '(sin estado)'));
+  const usar = modoSimple(cfg) ? PLANTILLA_SIMPLE : plantilla;
   // teléfono: con WhatsApp comprobado (o por verificar si EXIGIR_VERIFICACION = NO)
   const exigir = !/^N/i.test(String(cfg.EXIGIR_VERIFICACION || 'SI'));
   const conWa = utiles.filter((t) => t.WHATSAPP === 'SI'), porVer = utiles.filter((t) => !t.WHATSAPP || t.WHATSAPP === 'POR_VERIFICAR');
@@ -183,7 +206,7 @@ export function evaluarAviso(x) {
     if (x.vistos && x.vistos.has(tel.NUMERO)) return fuera('Número compartido con otro cliente que ya recibe aviso');
   }
   if (x.vistos) x.vistos.add(tel.NUMERO);
-  return { motivo: '', telefono: tel, plantilla, avisosPrevios: previos };
+  return { motivo: '', telefono: tel, plantilla: usar, avisosPrevios: previos };
 }
 
 /** Clientes ordenados para la tanda: primero los de contacto guardado (PRIORIZAR_GUARDADOS), luego por zona. */
@@ -225,8 +248,7 @@ export function candidatosTanda(Dd, cfg, hoy, filtros = {}) {
     if (filtros.nivel !== undefined && filtros.nivel !== '' && String(r.avisosPrevios) !== String(filtros.nivel) && !r.motivo) continue;
     const base = { idCliente: c.ID_CLIENTE, nombre: c.NOMBRES || c.ID_CLIENTE, zona: c.ZONA || '', guardado: c.CONTACTO_GUARDADO === 'SI', monto: Number(e.MONTO) || 0, estado: e.ESTADO || '' };
     if (r.motivo) { excluidos.push(Object.assign(base, { motivo: r.motivo })); continue; }
-    const p = (Dd.plantillas || []).find((x) => x.NOMBRE === r.plantilla) || {};
-    const texto = conImagen(armarMensaje(p.TEXTO, { idCliente: c.ID_CLIENTE, nombre: c.NOMBRES, servicio: c.SERVICIO, meses: e.MESES, monto: e.MONTO, plan: e.PLAN, zona: c.ZONA }, cfg, periodo, hoy), cfg, CONFIG.IMAGEN_PUBLICA);
+    const texto = conImagen(textoAviso(Dd, cfg, c.ID_CLIENTE, r.plantilla, periodo, hoy), cfg, CONFIG.IMAGEN_PUBLICA);
     elegibles.push(Object.assign(base, { telefono: r.telefono, plantilla: r.plantilla, avisoNivel: r.avisosPrevios + 1, texto }));
   }
   return { elegibles: ordenarTanda(elegibles, cfg), excluidos, periodo };

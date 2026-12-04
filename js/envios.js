@@ -3,7 +3,7 @@
 // Enviar. Al volver, marca cómo fue: así se registra el aviso y se diagnostica el número.
 // Pestañas: Tanda · Verificar números · Confirmaciones de pago · Hoy · Plantillas.
 import { D, esc, soles, txtFecha, txtTel, hoyISO, claseEstado, aplicarLocal, telefonosDe, abrirExterno, enlaceWa, appWa, fijarAppWa, APPS_WA, esAndroid } from './datos.js';
-import { candidatosTanda, candidatosConfirmacion, motivoHorario, armarMensaje, variablesDesconocidas, VARIABLES, ultimoInforme, conImagen, quitarImagen } from './avisos.js';
+import { candidatosTanda, candidatosConfirmacion, motivoHorario, armarMensaje, variablesDesconocidas, VARIABLES, ultimoInforme, conImagen, quitarImagen, modoSimple, PLANTILLA_SIMPLE, TEXTO_SIMPLE, textoAviso, plantillaPara } from './avisos.js';
 import { ic } from './iconos.js';
 import { ayuda, celebrar } from './ayuda.js';
 import { imagenActiva, imagenAviso, compartirImagen, prepararImagen, guardarLocal } from './imagen.js';
@@ -69,6 +69,7 @@ function tabTanda(ui, caja, ctx) {
       <label>Zona<select id="fZona"><option value="">Todas</option>${zonas.map((z) => `<option ${FILTROS.zona === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select></label>
       <label>Estado<select id="fEstado"><option value="">Todos con deuda</option>${ESTADOS.map((e) => `<option ${FILTROS.estado === e ? 'selected' : ''}>${e}</option>`).join('')}</select></label>
       <label>Aviso<select id="fNivel">${NIVELES.map(([k, t]) => `<option value="${k}" ${FILTROS.nivel === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+    ${modoSimple(D.config) ? `<p class="aviso">${ic('alerta')}<span><b>Mensaje simple activado:</b> los avisos no dicen meses ni montos. Para volver a los mensajes completos: Plantillas → Usar mensajes completos.</span></p>` : ''}
     <section class="cifras"><div class="ok"><span>Para enviar</span><b>${T.elegibles.length}</b></div><div><span>No se envía</span><b>${T.excluidos.length}</b></div>
       <div class="${restan ? '' : 'peligro'}"><span>Quedan hoy</span><b>${restan}</b></div></section>
     <button class="btn grande verde" id="empezar" ${!T.elegibles.length || !restan || ctx.horario ? 'disabled' : ''}>${ic('chat')}Empezar tanda (${Math.min(T.elegibles.length, restan)})</button>
@@ -252,6 +253,7 @@ function tabPlantillas(ui, caja) {
         <small>Al final del aviso va un enlace y WhatsApp muestra la imagen como vista previa. Un solo paso: abrir WhatsApp y Enviar.</small></span></div>
       <button class="btn ${activa ? '' : 'verde'}" id="imgAct">${activa ? 'No enviar imagen' : 'Enviar imagen'}</button>
       <p class="sub">Esta imagen está publicada en internet (es la de pago, para compartir). Para cambiarla, pida que se publique la nueva.</p></section>
+    ${seccionSimple()}
     <p class="sub">Variables: ${VARIABLES.map((x) => `<code>${x}</code>`).join(' ')}</p>
     <ul class="lista compacta">${D.plantillas.map((p) => `<li class="tel"><div><b>${esc(p.NOMBRE)}</b><small>${esc(p.ESTADOS || p.CUANDO || 'uso manual')}</small></div>
       <div class="acciones-tel"><button class="mini" data-p="${esc(p.NOMBRE)}">${ic('editar')}Editar</button></div></li>`).join('')}</ul>
@@ -263,12 +265,28 @@ function tabPlantillas(ui, caja) {
         <button class="btn ${activa ? '' : 'verde'}" id="imgAct" ${!hay && !activa ? 'disabled' : ''}>${activa ? 'No enviar imagen' : 'Enviar imagen'}</button></div>
       <input type="file" id="imgArch" accept="image/jpeg,image/png,image/webp" hidden>
       ${hay ? '<button class="btn secundario" id="imgQuitar">Quitar la imagen</button>' : ''}</section>
+    ${seccionSimple()}
     <p class="sub">Variables: ${VARIABLES.map((x) => `<code>${x}</code>`).join(' ')}</p>
     <ul class="lista compacta">${D.plantillas.map((p) => `<li class="tel"><div><b>${esc(p.NOMBRE)}</b><small>${esc(p.ESTADOS || p.CUANDO || 'uso manual')}</small></div>
       <div class="acciones-tel"><button class="mini" data-p="${esc(p.NOMBRE)}">${ic('editar')}Editar</button></div></li>`).join('')}</ul>
     <button class="btn secundario" id="nueva">${ic('agregar')}Nueva plantilla</button>`;
   caja.querySelectorAll('[data-p]').forEach((b) => { b.onclick = () => editarPlantilla(ui, D.plantillas.find((p) => p.NOMBRE === b.dataset.p), () => tabPlantillas(ui, caja)); });
   caja.querySelector('#nueva').onclick = () => editarPlantilla(ui, null, () => tabPlantillas(ui, caja));
+  // mensaje simple (temporal, sin meses ni montos)
+  caja.querySelector('#simAct').onclick = async () => {
+    const v = modoSimple(D.config) ? 'NO' : 'SI';
+    await hacer(ui, 'GUARDAR_CONFIG', { valores: { MENSAJE_SIMPLE: v } });
+    // una tanda ya empezada también respeta el cambio (los mensajes que faltan)
+    if (TANDA) {
+      const inf = ultimoInforme(D), periodo = inf ? inf.PERIODO : hoyISO().slice(0, 7);
+      TANDA.lista.slice(TANDA.i).forEach((x) => {
+        x.plantilla = v === 'SI' ? PLANTILLA_SIMPLE : (plantillaPara((D.estados[x.idCliente] || {}).ESTADO, x.avisoNivel - 1, D.plantillas) || x.plantilla);
+        x.texto = conImagen(textoAviso(D, D.config, x.idCliente, x.plantilla, periodo, hoyISO()), D.config, CONFIG.IMAGEN_PUBLICA);
+      });
+    }
+    ui.aviso(v === 'SI' ? 'Los avisos irán con el mensaje simple (sin meses ni montos).' : 'Los avisos vuelven a los mensajes completos.'); tabPlantillas(ui, caja);
+  };
+  caja.querySelector('#simEdit').onclick = () => editarPlantilla(ui, D.plantillas.find((p) => p.NOMBRE === PLANTILLA_SIMPLE) || { NOMBRE: PLANTILLA_SIMPLE, TEXTO: TEXTO_SIMPLE }, () => tabPlantillas(ui, caja));
   // imagen de los avisos
   if (!pub && hay) imagenAviso().then((g) => { const p = caja.querySelector('#imgPrev'); if (p) p.innerHTML = g ? `<img src="${g.dataUrl}" alt="Imagen actual de los avisos">` : 'No se pudo bajar (sin señal)'; });
   const ia = caja.querySelector('#imgArch');
@@ -297,6 +315,16 @@ function tabPlantillas(ui, caja) {
     await ui.encolar('GUARDAR_IMAGEN_AVISO', { quitar: true }); D.config.IMAGEN_AVISO = '';
     ui.aviso('Imagen quitada.'); tabPlantillas(ui, caja);
   };
+}
+
+/** Interruptor del mensaje simple: todos los avisos sin meses ni montos (las otras plantillas no se tocan). */
+function seccionSimple() {
+  const on = modoSimple(D.config);
+  return `<section class="ficha"><div class="titulo-fila sub-titulo"><b>${ic('chat')}Mensaje simple (sin meses ni montos)</b></div>
+      <p class="sub">${on ? '<b>Activado.</b> Todos los avisos de deuda dicen solo que tiene pagos pendientes.' : 'Úselo mientras el informe de la empresa tenga datos dudosos: el aviso dice solo que tiene pagos pendientes.'}
+      Sus otras plantillas no se borran ni se cambian; al volver, todo sigue como antes.</p>
+      <div class="botones"><button class="btn ${on ? '' : 'verde'}" id="simAct">${on ? 'Usar mensajes completos' : 'Usar mensaje simple'}</button>
+        <button class="btn secundario" id="simEdit">${ic('editar')}Ver o editar el mensaje simple</button></div></section>`;
 }
 
 function editarPlantilla(ui, p, alTerminar) {
