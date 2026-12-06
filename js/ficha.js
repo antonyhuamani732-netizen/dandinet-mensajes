@@ -15,6 +15,7 @@ import { ic } from './iconos.js';
 import { elegirEnMapa, miUbicacion } from './mapa.js';
 import { ayuda, globo, cerrarGlobo, celebrar } from './ayuda.js';
 import { modalNuevaOrden, TIPOS_ORDEN } from './ordenes.js';
+import { recordatorioCliente } from './avisos.js';
 
 export const TIPOS_GESTION = [['NO_CONTESTA', 'No contesta'], ['PROMESA_PAGO', 'Promesa de pago'], ['PAGO_POR_CONFIRMAR', 'Pagó (por confirmar)'],
   ['NUMERO_EQUIVOCADO', 'Número equivocado'], ['RECLAMO', 'Reclamo de cobro'], ['SOLICITA_CORTE', 'Solicita corte'], ['SOLICITA_BAJA', 'Solicita baja'], ['OTRO', 'Otro']];
@@ -68,6 +69,7 @@ export function vCliente(id, ui) {
       <span class="chip ${claseEstado(c.ESTADO_INFORME === 'AL_DIA_SALIO' ? 'Al día' : e.ESTADO)}">${esc(c.ESTADO_INFORME === 'AL_DIA_SALIO' ? 'Al día (salió del informe)' : e.ESTADO || '—')}</span>
       <b>${deuda ? soles(e.MONTO) : 'Sin deuda'}</b>${deuda ? `<small>${esc(e.MESES || 0)} mes(es)</small>` : ''}
       <button type="button" class="ayuda" id="infoDeuda" aria-label="Detalle de la deuda">${ic('info')}</button></div>` : ''}
+    ${deuda ? `<button class="btn verde" id="aRecordar">${ic('chat')}Enviar recordatorio de pago</button>` : ''}
     ${al.length ? `<div class="alertas">${al.map((a) => `<button type="button" class="chip ${a.cls} chip-btn" data-alerta="${a.k}">${esc(a.txt)}</button>`).join('')}</div>` : ''}
     <div class="acciones-ficha">
       <button class="accion" id="aLlamar">${ic('telefono')}<span>Llamar</span></button>
@@ -178,6 +180,8 @@ export function vCliente(id, ui) {
   v.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { PESTANA = b.dataset.tab; recargar(); }; });
   v.querySelector('#aLlamar').onclick = () => contactar(ui, id, 'llamar', recargar);
   v.querySelector('#aWa').onclick = () => contactar(ui, id, 'whatsapp', recargar);
+  const bRec = v.querySelector('#aRecordar');
+  if (bRec) bRec.onclick = () => modalRecordatorio(ui, id, recargar);
   v.querySelector('#aGestion').onclick = () => modalGestion(ui, id, recargar);
   v.querySelector('#aReportar').onclick = () => modalReportar(ui, id, recargar);
   v.querySelector('#aVisita').onclick = () => modalNuevaOrden(ui, { clientes: [id], tipo: al.some((a) => a.k === 'reconectar') ? 'RECONEXION' : al.some((a) => a.k === 'corte') ? 'CORTE' : abiertas.length ? 'REVISION' : 'VISITA_COBRO' }, recargar);
@@ -344,6 +348,92 @@ function contactar(ui, id, modo, alTerminar, idTel) {
   m.querySelector('#cancelar').onclick = ui.cerrarModal;
   m.querySelector('#otro').onclick = () => modalTelefono(ui, id, alTerminar);
   m.querySelectorAll('[data-num]').forEach((b) => { b.onclick = () => abrir(lista.find((x) => x.ID_TEL === b.dataset.num)); });
+}
+
+// ============================================================================
+// RECORDATORIO DE PAGO desde la ficha (fuera de la tanda)
+// Mismo mensaje que en la tanda. Por WhatsApp se registra como aviso; si no tiene WhatsApp,
+// se puede mandar por SMS o copiar el texto para enviarlo por otro medio.
+// ============================================================================
+async function copiarTexto(texto, area) {
+  // algunos navegadores dejan la copia esperando un permiso: máximo 1,5 s y luego el método antiguo
+  try {
+    if (navigator.clipboard && await Promise.race([navigator.clipboard.writeText(texto).then(() => true), new Promise((r) => setTimeout(() => r(false), 1500))])) return true;
+  } catch (e) { /* sin permiso: método antiguo */ }
+  try { area.focus(); area.select(); return document.execCommand('copy'); } catch (e) { return false; }
+}
+
+function modalRecordatorio(ui, id, alTerminar) {
+  const c = D.porId[id] || {}, R = recordatorioCliente(D, D.config, id, hoyISO());
+  if (!R) return;
+  const tels = telefonosDe(id).activos.filter((t) => t.NUMERO_EQUIVOCADO !== 'Sí')
+    .sort((a, b) => (b.WHATSAPP === 'SI') - (a.WHATSAPP === 'SI') || (a.WHATSAPP === 'NO') - (b.WHATSAPP === 'NO'));
+  const nivel = R.avisoNivel >= 3 ? 'aviso de corte' : R.avisoNivel + '.º aviso';
+  const m = ui.modal(`<h3 id="dlgT">Recordatorio de pago</h3><p class="sub">${esc(c.NOMBRES || id)}${R.plantilla ? ' · ' + esc(R.plantilla) + ' (' + nivel + ')' : ''}</p>
+    ${R.bloqueo ? `<p class="aviso error">${ic('alerta')}<span><b>No se le envía:</b> ${esc(R.bloqueo)}</span></p>
+      <div class="acciones"><button class="btn" id="rCerrar">Cerrar</button></div>` : `
+    ${R.advertencia ? `<p class="aviso">${ic('alerta')}<span><b>Ojo:</b> ${esc(R.advertencia)}. Puede enviarlo igual si lo ve necesario.</span></p>` : ''}
+    ${!R.texto ? `<p class="aviso error">${ic('alerta')}<span>No hay plantilla para el estado «${esc((D.estados[id] || {}).ESTADO || '—')}».</span></p>` : `
+    <label>Mensaje (puede corregirlo antes de enviar)<textarea id="rTxt" rows="9">${esc(R.texto)}</textarea></label>
+    ${tels.length ? `<p class="sub">Enviar a:</p><ul class="lista compacta">${tels.map((t) => {
+      const [wt, wc] = WA[t.WHATSAPP] || WA.POR_VERIFICAR;
+      return `<li class="tel"><div><b>${esc(txtTel(t.NUMERO))}</b><small><span class="chip ${wc}">${wt}</span></small></div>
+        <div class="acciones-tel">${t.WHATSAPP === 'NO' ? '' : `<button class="mini verde" data-rwa="${esc(t.ID_TEL)}">${ic('chat')}WhatsApp</button>`}
+          <button class="mini" data-rsms="${esc(t.ID_TEL)}">SMS</button></div></li>`;
+    }).join('')}</ul>` : `<p class="aviso">${ic('alerta')}<span>El cliente no tiene teléfonos: copie el mensaje para enviarlo por otro medio.</span></p>`}
+    <div class="botones"><button class="btn" id="rCopiar">${ic('editar')}Copiar mensaje</button><button class="btn secundario" id="rCerrar">Cerrar</button></div>`}`}`);
+  m.querySelector('#rCerrar').onclick = ui.cerrarModal;
+  if (R.bloqueo || !R.texto) return;
+  const area = m.querySelector('#rTxt'), texto = () => area.value.trim();
+  const porTel = (idTel) => tels.find((t) => t.ID_TEL === idTel);
+  // WhatsApp: se abre con el mensaje escrito; al volver, cómo fue (se registra como aviso)
+  m.querySelectorAll('[data-rwa]').forEach((b) => { b.onclick = () => {
+    const t = porTel(b.dataset.rwa), txt = texto();
+    ui.cerrarModal();
+    abrirExterno(enlaceWa(String(t.NUMERO).replace('+', ''), txt));
+    setTimeout(() => resultadoRecordatorio(ui, id, t, R, txt, alTerminar), 600);
+  }; });
+  // SMS: para números sin WhatsApp (lo cobra la línea del celular)
+  m.querySelectorAll('[data-rsms]').forEach((b) => { b.onclick = () => {
+    const t = porTel(b.dataset.rsms), txt = texto();
+    ui.cerrarModal();
+    abrirExterno('sms:' + t.NUMERO + '?body=' + encodeURIComponent(txt));
+    setTimeout(() => otroMedio(ui, id, 'SMS a ' + txtTel(t.NUMERO), alTerminar), 600);
+  }; });
+  m.querySelector('#rCopiar').onclick = async () => {
+    const ok = await copiarTexto(texto(), area);
+    if (!ok) return ui.aviso('No se pudo copiar: mantenga presionado el texto y elija Copiar.', 'error');
+    ui.cerrarModal();
+    ui.aviso('Mensaje copiado. Péguelo donde lo vaya a enviar.');
+    otroMedio(ui, id, 'mensaje copiado', alTerminar);
+  };
+}
+
+/** Después de abrir WhatsApp con el recordatorio: se registra igual que en la tanda. */
+function resultadoRecordatorio(ui, id, t, R, texto, alTerminar) {
+  const m = ui.modal(`<h3 id="dlgT">¿Envió el recordatorio?</h3><p class="sub">${esc(txtTel(t.NUMERO))} · ${esc((D.porId[id] || {}).NOMBRES || id)}</p>
+    <button class="btn grande verde" data-r="ENVIADO">✓ Sí, lo envié</button>
+    <button class="btn grande" data-r="SIN_WHATSAPP">✗ No tiene WhatsApp</button>
+    <button class="btn grande" data-r="FALLIDO">No se pudo enviar</button>
+    <button class="btn grande secundario" data-r="">No lo envié</button>`);
+  m.querySelectorAll('[data-r]').forEach((b) => { b.onclick = async () => {
+    const r = b.dataset.r;
+    ui.cerrarModal();
+    if (!r) return alTerminar();
+    await hacer(ui, 'REGISTRAR_ENVIO', { idCliente: id, idTel: t.ID_TEL, numero: t.NUMERO, plantilla: R.plantilla, avisoNivel: R.avisoNivel, texto,
+      resultado: r, fecha: new Date().toISOString(), imagen: r === 'ENVIADO' && /QR y cuentas de pago: /.test(texto) },
+      { ENVIADO: 'Recordatorio registrado.', SIN_WHATSAPP: 'Anotado: ese número no tiene WhatsApp.', FALLIDO: 'Envío fallido anotado.' }[r]);
+    alTerminar();
+    // sin WhatsApp: se vuelve a ofrecer (otro número, SMS o copiar)
+    if (r === 'SIN_WHATSAPP') setTimeout(() => modalRecordatorio(ui, id, alTerminar), 300);
+  }; });
+}
+
+/** SMS o copiado: se anota en la historia del cliente (no cuenta como aviso de WhatsApp). */
+async function otroMedio(ui, id, como, alTerminar) {
+  if (!(await ui.confirmar('¿Le envió el recordatorio? Quedará anotado en la historia del cliente.', { titulo: 'Recordatorio por ' + (como.startsWith('SMS') ? 'SMS' : 'otro medio'), si: 'Sí, lo envié', no: 'Todavía no' }))) return alTerminar();
+  await hacer(ui, 'GESTION', { idCliente: id, tipo: 'OTRO', obs: 'Recordatorio de pago enviado (' + como + ')' }, 'Anotado en la historia.');
+  alTerminar();
 }
 
 function diagnostico(ui, id, t, modo, alTerminar) {

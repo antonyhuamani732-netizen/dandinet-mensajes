@@ -9,7 +9,7 @@ import { CONFIG } from './config.js';
 /** Abre WhatsApp o una llamada. En el MODO PRUEBA no abre nada: solo muestra qué se habría abierto. */
 export function abrirExterno(url) {
   if (CONFIG.DEMO) { window.dispatchEvent(new CustomEvent('demo-enlace', { detail: url })); return; }
-  if (/^(tel|intent):/.test(url)) location.href = url;
+  if (/^(tel|intent|sms):/.test(url)) location.href = url;
   else window.open(url, '_blank', 'noopener');
 }
 

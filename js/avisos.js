@@ -257,6 +257,29 @@ export function candidatosTanda(Dd, cfg, hoy, filtros = {}) {
 }
 
 /**
+ * Recordatorio de UN cliente desde su ficha (fuera de la tanda): mismo mensaje que le tocaría en la tanda.
+ * Devuelve { bloqueo, advertencia, plantilla, avisoNivel, texto }:
+ *  - bloqueo: no se le debe avisar (NO ENVIAR, al día o "Por revisar"); no se ofrece enviar ni copiar.
+ *  - advertencia: otra regla de la tanda (ya avisado hace poco, sin WhatsApp comprobado…); se puede enviar igual.
+ */
+export function recordatorioCliente(Dd, cfg, idCliente, hoy) {
+  const c = (Dd.clientes || []).find((x) => x.ID_CLIENTE === idCliente);
+  if (!c) return null;
+  const e = (Dd.estados || {})[idCliente] || {}, inf = ultimoInforme(Dd), periodo = inf ? inf.PERIODO : hoy.slice(0, 7);
+  const enviados = ((Dd.mensajes || {})[idCliente] || []).filter(esAviso);
+  const gestiones = (Dd.gestiones || []).filter((g) => g.ID_CLIENTE === idCliente).sort((a, b) => String(b.FECHA).localeCompare(String(a.FECHA)));
+  const r = evaluarAviso({ cliente: c, estado: e, telefonos: ((Dd.telefonos || {})[idCliente] || []).slice().sort((a, b) => Number(a.ORDEN) - Number(b.ORDEN)),
+    noEnviar: enNoEnviarD(Dd, c), ultimaGestion: gestiones[0] || null, enviados, enviosPorNumero: {}, plantillas: Dd.plantillas || [], cfg, hoy });
+  const bloqueo = /^(NO ENVIAR|Al día|Por revisar)/.test(r.motivo) ? r.motivo : '';
+  // avisos ya enviados dentro del ciclo (igual que en la tanda)
+  const ciclo = Number(cfg.DIAS_CICLO || 45), h = dia(hoy).getTime();
+  const previos = r.motivo ? enviados.filter((m) => Math.round((h - dia(m.F_RESULTADO).getTime()) / 864e5) <= ciclo).length : r.avisosPrevios;
+  const plantilla = r.plantilla || (modoSimple(cfg) ? PLANTILLA_SIMPLE : plantillaPara(e.ESTADO, previos, Dd.plantillas || []));
+  const texto = plantilla && !bloqueo ? conImagen(textoAviso(Dd, cfg, idCliente, plantilla, periodo, hoy), cfg, CONFIG.IMAGEN_PUBLICA) : '';
+  return { bloqueo, advertencia: bloqueo ? '' : r.motivo, plantilla, avisoNivel: previos + 1, texto };
+}
+
+/**
  * Confirmaciones de pago (P8): clientes que salieron del último informe o bajaron su deuda frente al anterior,
  * a los que todavía no se les mandó CONFIRMACION_PAGO después de ese informe. La persona decide cada envío.
  */
